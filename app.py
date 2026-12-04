@@ -10,7 +10,7 @@ import threading
 
 app = Flask(__name__)
 
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -46,16 +46,16 @@ Title: {title}
 Content: {description}
 
 Summary:"""
+    api_key = os.environ.get("GROQ_API_KEY")
     try:
-        api_key = os.environ.get("OPENROUTER_API_KEY")
         response = requests.post(
-            OPENROUTER_URL,
+            GROQ_URL,
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "google/gemma-4-31b-it:free",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [{"role": "user", "content": prompt}]
             },
             timeout=30
@@ -140,16 +140,16 @@ def status():
 
 @app.route("/debug")
 def debug():
-    api_key = os.environ.get("OPENROUTER_API_KEY", "NOT FOUND")
+    api_key = os.environ.get("GROQ_API_KEY", "NOT FOUND")
     try:
         response = requests.post(
-            OPENROUTER_URL,
+            GROQ_URL,
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "google/gemma-4-31b-it:free",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [{"role": "user", "content": "Say hello"}]
             },
             timeout=15
@@ -159,7 +159,7 @@ def debug():
         api_response = str(e)
     return jsonify({
         "key_set": api_key != "NOT FOUND",
-        "key_preview": api_key[:15] if api_key != "NOT FOUND" else "NOT FOUND",
+        "key_preview": api_key[:10] if api_key != "NOT FOUND" else "NOT FOUND",
         "api_test": api_response
     })
 
