@@ -55,7 +55,7 @@ Summary:"""
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "google/gemini-2.0-flash-exp:free",
+                "model": "google/gemini-2.5-flash:free",
                 "messages": [{"role": "user", "content": prompt}]
             },
             timeout=30
@@ -149,7 +149,7 @@ def debug():
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "google/gemini-2.0-flash-exp:free",
+                "model": "google/gemini-2.5-flash:free",
                 "messages": [{"role": "user", "content": "Say hello"}]
             },
             timeout=15
