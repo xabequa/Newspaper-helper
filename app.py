@@ -36,9 +36,8 @@ def upstash_headers():
 def redis_set(key, value):
     try:
         data = json.dumps(value)
-        res = requests.post(f"{UPSTASH_URL}/set/{key}",
+        res = requests.post(f"{UPSTASH_URL}/set/{key}/{requests.utils.quote(data, safe='')}",
                             headers=upstash_headers(),
-                            json={"value": data},
                             timeout=15)
         return res.json()
     except Exception as e:
@@ -48,18 +47,13 @@ def redis_set(key, value):
 
 def redis_get(key):
     try:
-        token = os.environ.get("UPSTASH_TOKEN")
         res = requests.get(f"{UPSTASH_URL}/get/{key}",
-                           headers={"Authorization": f"Bearer {token}"},
+                           headers=upstash_headers(),
                            timeout=15)
         result = res.json().get("result")
         if not result:
             return None
-        parsed = json.loads(result)
-        # unwrap {"value": "..."} if present
-        if isinstance(parsed, dict) and "value" in parsed:
-            return json.loads(parsed["value"])
-        return parsed
+        return json.loads(result)
     except Exception as e:
         print(f"Redis GET error: {e}")
         return None
