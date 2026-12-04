@@ -7,6 +7,7 @@ from flask import Flask, render_template, jsonify
 from datetime import datetime, timedelta
 import time
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 app = Flask(__name__)
 
@@ -162,28 +163,36 @@ def fetch_and_summarize():
     is_refreshing = True
     sections = {}
     try:
+        # collect all articles first
+        all_articles = []
         for section, url in RSS_FEEDS.items():
             feed = feedparser.parse(url)
-            articles = []
             for entry in feed.entries[:20]:
                 title = entry.get("title", "No title")
                 description = entry.get("summary", entry.get("description", ""))
                 link = entry.get("link", "#")
                 published = entry.get("published", "")
                 description = re.sub(r"<[^>]+>", "", description)
+                all_articles.append((section, title, description, link, published))
 
-                print(f"Summarizing: {title[:60]}...")
-                summary = summarize_article(title, description)
-                time.sleep(1)
+        # summarize in parallel with 5 workers
+        results = {section: [] for section in RSS_FEEDS}
 
-                articles.append({
-                    "title": title,
-                    "link": link,
-                    "published": published,
-                    "summary": summary,
-                })
+        def process(item):
+            section, title, description, link, published = item
+            print(f"Summarizing: {title[:60]}...")
+            summary = summarize_article(title, description)
+            return section, {"title": title, "link": link, "published": published, "summary": summary}
 
-            sections[section] = articles
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            futures = {executor.submit(process, item): item for item in all_articles}
+            for future in as_completed(futures):
+                section, article = future.result()
+                results[section].append(article)
+
+        # preserve section order
+        for section in RSS_FEEDS:
+            sections[section] = results[section]
 
         today = get_today_str()
         cache_data = {
