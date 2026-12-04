@@ -10,7 +10,7 @@ import threading
 
 app = Flask(__name__)
 
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
