@@ -122,7 +122,7 @@ def fetch_article_text(url):
                 data = json.loads(j)
                 body = data.get("articleBody", "")
                 if len(body) > 100:
-                    return body[:3000]
+                    return body[:1500]
         return ""
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
@@ -199,7 +199,7 @@ def fetch_and_summarize():
 
         for i, item in enumerate(all_articles):
             if i > 0:
-                time.sleep(3)
+                time.sleep(4)
             section, article = process(item)
             results[section].append(article)
 
