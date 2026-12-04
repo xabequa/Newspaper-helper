@@ -322,8 +322,8 @@ def scheduler_loop():
     IST = pytz.timezone("Asia/Kolkata")
     while True:
         now = datetime.now(IST)
-        # Trigger at 6:00 AM IST every day
-        if now.hour == 6 and now.minute == 0:
+        # Trigger at 7:30 PM IST every day
+        if now.hour == 19 and now.minute == 30:
             if not is_today_cached() and not is_refreshing:
                 print("Scheduled 6AM IST refresh starting...")
                 thread = threading.Thread(target=fetch_and_summarize)
