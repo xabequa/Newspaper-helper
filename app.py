@@ -18,6 +18,8 @@ UPSTASH_URL = os.environ.get("UPSTASH_URL", "https://precious-urchin-124710.upst
 UPSTASH_TOKEN = os.environ.get("UPSTASH_TOKEN")
 CACHE_EXPIRY_HOURS = 6
 is_refreshing = False
+progress_current = 0
+progress_total = 0
 
 RSS_FEEDS = {
     "India": "https://indianexpress.com/section/india/feed/",
@@ -180,8 +182,10 @@ Summary:"""
 
 
 def fetch_and_summarize():
-    global is_refreshing
+    global is_refreshing, progress_current, progress_total
     is_refreshing = True
+    progress_current = 0
+    progress_total = 0
     sections = {}
     try:
         all_articles = []
@@ -195,6 +199,7 @@ def fetch_and_summarize():
                 description = re.sub(r"<[^>]+>", "", description)
                 all_articles.append((section, title, description, link, published))
 
+        progress_total = len(all_articles)
         results = {section: [] for section in RSS_FEEDS}
 
         def process(item):
@@ -212,6 +217,7 @@ def fetch_and_summarize():
                 time.sleep(4)
             section, article = process(item)
             results[section].append(article)
+            progress_current = i + 1
 
         for section in RSS_FEEDS:
             sections[section] = results[section]
@@ -282,9 +288,13 @@ def refresh():
 
 @app.route("/status")
 def status():
+    pct = int((progress_current / progress_total) * 100) if progress_total > 0 else 0
     return jsonify({
         "is_refreshing": is_refreshing,
-        "cache_valid": is_today_cached()
+        "cache_valid": is_today_cached(),
+        "progress_current": progress_current,
+        "progress_total": progress_total,
+        "progress_pct": pct
     })
 
 
