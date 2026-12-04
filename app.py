@@ -199,7 +199,7 @@ def fetch_and_summarize():
         for item in all_articles:
             section, article = process(item)
             results[section].append(article)
-            time.sleep(2.5)
+            time.sleep(4)
 
         for section in RSS_FEEDS:
             sections[section] = results[section]
