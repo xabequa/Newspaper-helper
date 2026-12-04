@@ -55,7 +55,7 @@ Summary:"""
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "llama-3.3-70b-versatile",
+                "model": "qwen/qwen3.8-27b",
                 "messages": [{"role": "user", "content": prompt}]
             },
             timeout=30
@@ -149,7 +149,7 @@ def debug():
                 "Authorization": f"Bearer {api_key}",
             },
             json={
-                "model": "llama-3.3-70b-versatile",
+                "model": "qwen/qwen3.8-27b",
                 "messages": [{"role": "user", "content": "Say hello"}]
             },
             timeout=15
