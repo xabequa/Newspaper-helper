@@ -126,7 +126,7 @@ def fetch_article_text(url):
             chunk = " ".join(words[i:i+window])
             if len(chunk) > len(best):
                 best = chunk
-        return best[:3000]
+        return best[:800]
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
         return ""
@@ -198,7 +198,7 @@ def fetch_and_summarize():
 
         for i, item in enumerate(all_articles):
             if i > 0:
-                time.sleep(6)
+                time.sleep(3)
             section, article = process(item)
             results[section].append(article)
 
