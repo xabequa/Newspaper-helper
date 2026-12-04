@@ -114,21 +114,16 @@ def cleanup_old_archive(dates):
 
 def fetch_article_text(url):
     try:
-        res = requests.get(url, timeout=15, headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-        })
+        res = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
         html = res.text
-        # Grab all <p> tag text — most reliable across IE page layouts
-        paragraphs = re.findall(r'<p[^>]*>(.*?)</p>', html, re.DOTALL)
-        text = " ".join(paragraphs)
-        # Strip all HTML tags
-        text = re.sub(r"<[^>]+>", " ", text)
-        text = re.sub(r"\s+", " ", text).strip()
-        # Filter out very short paragraphs (nav/footer noise)
-        words = text.split()
-        if len(words) < 50:
-            return ""
-        return " ".join(words[:600])  # ~2000 chars, enough for a good summary
+        json_ld = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.DOTALL)
+        for j in json_ld:
+            if "articleBody" in j:
+                data = json.loads(j)
+                body = data.get("articleBody", "")
+                if len(body) > 100:
+                    return body[:3000]
+        return ""
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
         return ""
@@ -138,15 +133,11 @@ def fetch_article_text(url):
 
 
 def summarize_article(title, description):
-    content = description.strip() if description.strip() else "No additional content available."
-    prompt = f"""You are a news summarizer for UPSC exam preparation.
-
-Based on the title and any available content below, write a detailed summary of exactly 10-15 lines.
-Cover: what happened, who is involved, where and when, why it matters, and its broader implications for India or the world.
-Write confidently using the information provided. Do not ask for more content.
+    prompt = f"""Summarize the following news article in exactly 10-15 lines.
+Be clear, factual, and cover all key points including what happened, who is involved, and why it matters.
 
 Title: {title}
-Content: {content}
+Content: {description}
 
 Summary:"""
     api_key = os.environ.get("GROQ_API_KEY")
@@ -198,6 +189,10 @@ def fetch_and_summarize():
 
         def process(item):
             section, title, description, link, published = item
+            if link != "#":
+                full_text = fetch_article_text(link)
+                if full_text:
+                    description = full_text
             print(f"Summarizing: {title[:60]}...")
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
