@@ -102,6 +102,27 @@ def cleanup_old_archive(dates):
     return new_dates
 
 
+def fetch_article_text(url):
+    try:
+        res = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        text = re.sub(r"<[^>]+>", " ", res.text)
+        text = re.sub(r"\s+", " ", text)
+        # Find the article body — look for a large block of readable text
+        # Indian Express articles have content in <div class="full-details"> or similar
+        # We extract the longest 3000-char window of plain text as a heuristic
+        words = text.split()
+        best = ""
+        window = 400  # ~400 words
+        for i in range(0, max(1, len(words) - window), 50):
+            chunk = " ".join(words[i:i+window])
+            if len(chunk) > len(best):
+                best = chunk
+        return best[:3000]
+    except Exception as e:
+        print(f"Failed to fetch article text: {e}")
+        return ""
+
+
 def summarize_article(title, description):
     prompt = f"""Summarize the following news article in exactly 10-15 lines.
 Be clear, factual, and cover all key points.
@@ -159,6 +180,9 @@ def fetch_and_summarize():
 
         def process(item):
             section, title, description, link, published = item
+            if len(description.strip()) < 200 and link != "#":
+                print(f"Fetching full text for: {title[:60]}...")
+                description = fetch_article_text(link) or description
             print(f"Summarizing: {title[:60]}...")
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
