@@ -48,9 +48,11 @@ def redis_set(key, value):
 
 def redis_get(key):
     try:
+        token = os.environ.get("UPSTASH_TOKEN")
         res = requests.get(f"{UPSTASH_URL}/get/{key}",
-                           headers=upstash_headers(),
+                           headers={"Authorization": f"Bearer {token}"},
                            timeout=15)
+        print(f"Redis GET {key}: status={res.status_code} body={res.text[:200]}")
         result = res.json().get("result")
         if result:
             return json.loads(result)
