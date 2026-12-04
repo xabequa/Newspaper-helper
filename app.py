@@ -74,7 +74,16 @@ def get_today_str():
 
 def get_available_dates():
     data = redis_get("available_dates")
-    return data if data else []
+    if not data:
+        return []
+    # Fix old {"value": "..."} wrapper format left from previous redis_set bug
+    if isinstance(data, dict) and "value" in data:
+        try:
+            data = json.loads(data["value"])
+            redis_set("available_dates", data)
+        except Exception:
+            return []
+    return data if isinstance(data, list) else []
 
 
 def set_available_dates(dates):
