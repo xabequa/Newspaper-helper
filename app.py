@@ -11,11 +11,10 @@ import threading
 app = Flask(__name__)
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-ARCHIVE_DIR = "archive"
+JSONBIN_URL = "https://api.jsonbin.io/v3/b"
+JSONBIN_KEY = os.environ.get("JSONBIN_KEY")
 CACHE_EXPIRY_HOURS = 6
 is_refreshing = False
-
-os.makedirs(ARCHIVE_DIR, exist_ok=True)
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -26,50 +25,108 @@ RSS_FEEDS = {
     "Opinion": "https://indianexpress.com/section/opinion/feed/",
 }
 
+# In-memory index: { "2026-12-05": "bin_id", ... }
+archive_index = {}
+index_bin_id = None
 
-def get_archive_path(date_str):
-    os.makedirs(ARCHIVE_DIR, exist_ok=True)
-    return os.path.join(ARCHIVE_DIR, f"{date_str}.json")
+
+def jsonbin_headers():
+    return {
+        "Content-Type": "application/json",
+        "X-Master-Key": os.environ.get("JSONBIN_KEY"),
+    }
+
+
+def load_index():
+    global archive_index, index_bin_id
+    # index bin id stored as env var after first run
+    bid = os.environ.get("JSONBIN_INDEX_BIN_ID")
+    if bid:
+        index_bin_id = bid
+        try:
+            res = requests.get(f"{JSONBIN_URL}/{bid}/latest", headers=jsonbin_headers(), timeout=10)
+            archive_index = res.json().get("record", {})
+        except Exception:
+            archive_index = {}
+    else:
+        archive_index = {}
+
+
+def save_index():
+    global index_bin_id
+    try:
+        if index_bin_id:
+            requests.put(f"{JSONBIN_URL}/{index_bin_id}", headers=jsonbin_headers(),
+                         json=archive_index, timeout=10)
+        else:
+            res = requests.post(JSONBIN_URL, headers={**jsonbin_headers(), "X-Bin-Name": "newspaper-index"},
+                                json=archive_index, timeout=10)
+            index_bin_id = res.json()["metadata"]["id"]
+            print(f"INDEX BIN ID: {index_bin_id} — add this as JSONBIN_INDEX_BIN_ID on Render!")
+    except Exception as e:
+        print(f"Failed to save index: {e}")
+
+
+def save_day_to_jsonbin(date_str, data):
+    try:
+        if date_str in archive_index:
+            bin_id = archive_index[date_str]
+            requests.put(f"{JSONBIN_URL}/{bin_id}", headers=jsonbin_headers(), json=data, timeout=15)
+        else:
+            res = requests.post(JSONBIN_URL, headers={**jsonbin_headers(), "X-Bin-Name": f"newspaper-{date_str}"},
+                                json=data, timeout=15)
+            bin_id = res.json()["metadata"]["id"]
+            archive_index[date_str] = bin_id
+            save_index()
+    except Exception as e:
+        print(f"Failed to save to JSONBin: {e}")
+
+
+def load_day_from_jsonbin(date_str):
+    if date_str not in archive_index:
+        return None
+    try:
+        bin_id = archive_index[date_str]
+        res = requests.get(f"{JSONBIN_URL}/{bin_id}/latest", headers=jsonbin_headers(), timeout=10)
+        return res.json().get("record")
+    except Exception:
+        return None
+
+
+def cleanup_old_archive():
+    cutoff = datetime.now() - timedelta(days=30)
+    to_delete = []
+    for date_str in list(archive_index.keys()):
+        try:
+            if datetime.strptime(date_str, "%Y-%m-%d") < cutoff:
+                to_delete.append(date_str)
+        except ValueError:
+            pass
+    for date_str in to_delete:
+        try:
+            bin_id = archive_index.pop(date_str)
+            requests.delete(f"{JSONBIN_URL}/{bin_id}", headers=jsonbin_headers(), timeout=10)
+        except Exception:
+            pass
+    if to_delete:
+        save_index()
 
 
 def get_today_str():
     return datetime.now().strftime("%Y-%m-%d")
 
 
+def get_available_dates():
+    return sorted(archive_index.keys(), reverse=True)
+
+
 def is_today_cached():
-    path = get_archive_path(get_today_str())
-    if not os.path.exists(path):
+    data = load_day_from_jsonbin(get_today_str())
+    if not data:
         return False
-    with open(path) as f:
-        data = json.load(f)
     cached_time = datetime.fromisoformat(data.get("timestamp", "2000-01-01"))
     diff = (datetime.now() - cached_time).total_seconds() / 3600
     return diff < CACHE_EXPIRY_HOURS
-
-
-def get_available_dates():
-    if not os.path.exists(ARCHIVE_DIR):
-        return []
-    dates = []
-    for fname in os.listdir(ARCHIVE_DIR):
-        if fname.endswith(".json"):
-            dates.append(fname.replace(".json", ""))
-    return sorted(dates, reverse=True)
-
-
-def cleanup_old_archive():
-    cutoff = datetime.now() - timedelta(days=30)
-    if not os.path.exists(ARCHIVE_DIR):
-        return
-    for fname in os.listdir(ARCHIVE_DIR):
-        if fname.endswith(".json"):
-            date_str = fname.replace(".json", "")
-            try:
-                file_date = datetime.strptime(date_str, "%Y-%m-%d")
-                if file_date < cutoff:
-                    os.remove(os.path.join(ARCHIVE_DIR, fname))
-            except ValueError:
-                pass
 
 
 def summarize_article(title, description):
@@ -134,9 +191,7 @@ def fetch_and_summarize():
             "date": today,
             "sections": sections,
         }
-        with open(get_archive_path(today), "w") as f:
-            json.dump(cache_data, f, indent=2)
-
+        save_day_to_jsonbin(today, cache_data)
         cleanup_old_archive()
     finally:
         is_refreshing = False
@@ -144,21 +199,17 @@ def fetch_and_summarize():
     return sections
 
 
+# Load index on startup
+load_index()
+
+
 @app.route("/")
 def index():
     today = get_today_str()
     available_dates = get_available_dates()
-    path = get_archive_path(today)
-    sections = {}
-    last_updated = None
-    if os.path.exists(path):
-        try:
-            with open(path) as f:
-                data = json.load(f)
-            sections = data.get("sections", {})
-            last_updated = data.get("timestamp")
-        except Exception:
-            pass
+    data = load_day_from_jsonbin(today)
+    sections = data.get("sections", {}) if data else {}
+    last_updated = data.get("timestamp") if data else None
     return render_template("index.html",
                            sections=sections,
                            last_updated=last_updated,
@@ -169,17 +220,10 @@ def index():
 
 @app.route("/date/<date_str>")
 def view_date(date_str):
-    today = get_today_str()
     available_dates = get_available_dates()
-    path = get_archive_path(date_str)
-    if os.path.exists(path):
-        with open(path) as f:
-            data = json.load(f)
-        sections = data["sections"]
-        last_updated = data["timestamp"]
-    else:
-        sections = {}
-        last_updated = None
+    data = load_day_from_jsonbin(date_str)
+    sections = data.get("sections", {}) if data else {}
+    last_updated = data.get("timestamp") if data else None
     return render_template("index.html",
                            sections=sections,
                            last_updated=last_updated,
@@ -229,16 +273,17 @@ def debug():
     return jsonify({
         "key_set": api_key != "NOT FOUND",
         "key_preview": api_key[:10] if api_key != "NOT FOUND" else "NOT FOUND",
+        "index_bin_id": index_bin_id,
+        "available_dates": get_available_dates(),
         "api_test": api_response
     })
 
 
 @app.route("/api/news")
 def api_news():
-    path = get_archive_path(get_today_str())
-    if os.path.exists(path):
-        with open(path) as f:
-            return jsonify(json.load(f))
+    data = load_day_from_jsonbin(get_today_str())
+    if data:
+        return jsonify(data)
     return jsonify({"error": "No data yet. Click Refresh."})
 
 
