@@ -133,13 +133,16 @@ def fetch_article_text(url):
 
 
 def summarize_article(title, description):
-    prompt = f"""Summarize the following news article in exactly 10-15 lines.
-Be clear, factual, and cover all key points.
+    if description.strip():
+        content_part = f"Content: {description[:600]}\n\n"
+    else:
+        content_part = ""
+    prompt = f"""You are a news summarizer for UPSC exam preparation. Write a summary of exactly 10-15 lines about the following news article.
+Cover: what happened, who is involved, why it matters, background context, and implications for India or the world.
+Even if the content is brief, use your knowledge to write a full, informative 10-15 line summary.
 
 Title: {title}
-Content: {description}
-
-Summary:"""
+{content_part}Summary:"""
     api_key = os.environ.get("GROQ_API_KEY")
     for attempt in range(4):
         try:
@@ -189,9 +192,6 @@ def fetch_and_summarize():
 
         def process(item):
             section, title, description, link, published = item
-            if len(description.strip()) < 200 and link != "#":
-                print(f"Fetching full text for: {title[:60]}...")
-                description = fetch_article_text(link) or description
             print(f"Summarizing: {title[:60]}...")
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
