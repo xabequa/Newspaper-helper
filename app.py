@@ -129,6 +129,15 @@ def status():
     })
 
 
+@app.route("/debug")
+def debug():
+    key = os.environ.get("GEMINI_API_KEY", "NOT FOUND")
+    return jsonify({
+        "key_set": key != "NOT FOUND",
+        "key_preview": key[:10] if key != "NOT FOUND" else "NOT FOUND"
+    })
+
+
 @app.route("/api/news")
 def api_news():
     if is_cache_valid():
