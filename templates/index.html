@@ -239,7 +239,7 @@
   {% if sections %}
     <div class="viewing-date">
       Viewing: <strong>{{ selected_date }}</strong>
-      {% if selected_date == available_dates[0] if available_dates else '' %} — Today{% endif %}
+      {% if available_dates and selected_date == available_dates[0] %} — Today{% endif %}
     </div>
     {% for section, articles in sections.items() %}
       <div class="section-block" id="{{ section | lower | replace(' ', '-') }}">

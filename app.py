@@ -15,6 +15,8 @@ ARCHIVE_DIR = "archive"
 CACHE_EXPIRY_HOURS = 6
 is_refreshing = False
 
+os.makedirs(ARCHIVE_DIR, exist_ok=True)
+
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
     "India": "https://indianexpress.com/section/india/feed/",
@@ -147,14 +149,16 @@ def index():
     today = get_today_str()
     available_dates = get_available_dates()
     path = get_archive_path(today)
+    sections = {}
+    last_updated = None
     if os.path.exists(path):
-        with open(path) as f:
-            data = json.load(f)
-        sections = data["sections"]
-        last_updated = data["timestamp"]
-    else:
-        sections = {}
-        last_updated = None
+        try:
+            with open(path) as f:
+                data = json.load(f)
+            sections = data.get("sections", {})
+            last_updated = data.get("timestamp")
+        except Exception:
+            pass
     return render_template("index.html",
                            sections=sections,
                            last_updated=last_updated,
