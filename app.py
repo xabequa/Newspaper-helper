@@ -117,23 +117,32 @@ Content: {description}
 
 Summary:"""
     api_key = os.environ.get("GROQ_API_KEY")
-    try:
-        response = requests.post(
-            GROQ_URL,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            json={
-                "model": "qwen/qwen3.8-27b",
-                "messages": [{"role": "user", "content": prompt}]
-            },
-            timeout=30
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"].strip()
-    except Exception as e:
-        return f"Summary unavailable: {str(e)}"
+    for attempt in range(4):
+        try:
+            response = requests.post(
+                GROQ_URL,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                json={
+                    "model": "qwen/qwen3.8-27b",
+                    "messages": [{"role": "user", "content": prompt}]
+                },
+                timeout=30
+            )
+            if response.status_code == 429:
+                wait = 5 * (attempt + 1)
+                print(f"Rate limited, waiting {wait}s (attempt {attempt+1})...")
+                time.sleep(wait)
+                continue
+            response.raise_for_status()
+            return response.json()["choices"][0]["message"]["content"].strip()
+        except Exception as e:
+            if attempt == 3:
+                return f"Summary unavailable: {str(e)}"
+            time.sleep(5)
+    return "Summary unavailable: rate limit exceeded"
 
 
 def fetch_and_summarize():
@@ -160,7 +169,7 @@ def fetch_and_summarize():
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
-        with ThreadPoolExecutor(max_workers=5) as executor:
+        with ThreadPoolExecutor(max_workers=3) as executor:
             futures = {executor.submit(process, item): item for item in all_articles}
             for future in as_completed(futures):
                 section, article = future.result()
