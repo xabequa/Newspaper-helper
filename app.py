@@ -163,11 +163,10 @@ def fetch_and_summarize():
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            futures = {executor.submit(process, item): item for item in all_articles}
-            for future in as_completed(futures):
-                section, article = future.result()
-                results[section].append(article)
+        for item in all_articles:
+            section, article = process(item)
+            results[section].append(article)
+            time.sleep(2.5)
 
         for section in RSS_FEEDS:
             sections[section] = results[section]
