@@ -113,36 +113,38 @@ def cleanup_old_archive(dates):
 
 def fetch_article_text(url):
     try:
-        res = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
-        text = re.sub(r"<[^>]+>", " ", res.text)
-        text = re.sub(r"\s+", " ", text)
-        # Find the article body — look for a large block of readable text
-        # Indian Express articles have content in <div class="full-details"> or similar
-        # We extract the longest 3000-char window of plain text as a heuristic
-        words = text.split()
-        best = ""
-        window = 400  # ~400 words
-        for i in range(0, max(1, len(words) - window), 50):
-            chunk = " ".join(words[i:i+window])
-            if len(chunk) > len(best):
-                best = chunk
-        return best[:800]
+        res = requests.get(url, timeout=15, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        })
+        html = res.text
+        # Indian Express stores article body in <div class="full-details">
+        match = re.search(r'class="full-details"[^>]*>(.*?)</div>', html, re.DOTALL)
+        if not match:
+            # fallback: grab all <p> tag text
+            paragraphs = re.findall(r'<p[^>]*>(.*?)</p>', html, re.DOTALL)
+            text = " ".join(paragraphs)
+        else:
+            text = match.group(1)
+        # Strip all HTML tags
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        return text[:2000]
+    except Exception as e:
+        print(f"Failed to fetch article text: {e}")
+        return ""
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
         return ""
 
 
 def summarize_article(title, description):
-    if description.strip():
-        content_part = f"Content: {description[:600]}\n\n"
-    else:
-        content_part = ""
-    prompt = f"""You are a news summarizer for UPSC exam preparation. Write a summary of exactly 10-15 lines about the following news article.
-Cover: what happened, who is involved, why it matters, background context, and implications for India or the world.
-Even if the content is brief, use your knowledge to write a full, informative 10-15 line summary.
+    prompt = f"""Summarize the following news article in exactly 10-15 lines.
+Be clear, factual, and cover all key points including what happened, who is involved, and why it matters.
 
 Title: {title}
-{content_part}Summary:"""
+Content: {description}
+
+Summary:"""
     api_key = os.environ.get("GROQ_API_KEY")
     for attempt in range(4):
         try:
@@ -192,13 +194,16 @@ def fetch_and_summarize():
 
         def process(item):
             section, title, description, link, published = item
+            if len(description.strip()) < 300 and link != "#":
+                print(f"Fetching full text for: {title[:60]}...")
+                description = fetch_article_text(link) or description
             print(f"Summarizing: {title[:60]}...")
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
         for i, item in enumerate(all_articles):
             if i > 0:
-                time.sleep(3)
+                time.sleep(5)
             section, article = process(item)
             results[section].append(article)
 
