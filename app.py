@@ -18,12 +18,14 @@ CACHE_EXPIRY_HOURS = 6
 is_refreshing = False
 
 RSS_FEEDS = {
-    "Top Stories": "https://indianexpress.com/feed/",
     "India": "https://indianexpress.com/section/india/feed/",
     "World": "https://indianexpress.com/section/world/feed/",
-    "Business": "https://indianexpress.com/section/business/feed/",
-    "Technology": "https://indianexpress.com/section/technology/feed/",
+    "Business & Economy": "https://indianexpress.com/section/business/feed/",
+    "Science & Technology": "https://indianexpress.com/section/technology/feed/",
+    "Environment": "https://indianexpress.com/section/environment/feed/",
+    "Defence": "https://indianexpress.com/section/defence/feed/",
     "Opinion": "https://indianexpress.com/section/opinion/feed/",
+    "Education & Social": "https://indianexpress.com/section/education/feed/",
 }
 
 # In-memory index: { "2026-12-05": "bin_id", ... }
@@ -167,7 +169,7 @@ def fetch_and_summarize():
         all_articles = []
         for section, url in RSS_FEEDS.items():
             feed = feedparser.parse(url)
-            for entry in feed.entries[:20]:
+            for entry in feed.entries[:15]:
                 title = entry.get("title", "No title")
                 description = entry.get("summary", entry.get("description", ""))
                 link = entry.get("link", "#")
