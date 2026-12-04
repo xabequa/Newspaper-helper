@@ -118,18 +118,17 @@ def fetch_article_text(url):
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         })
         html = res.text
-        # Indian Express stores article body in <div class="full-details">
-        match = re.search(r'class="full-details"[^>]*>(.*?)</div>', html, re.DOTALL)
-        if not match:
-            # fallback: grab all <p> tag text
-            paragraphs = re.findall(r'<p[^>]*>(.*?)</p>', html, re.DOTALL)
-            text = " ".join(paragraphs)
-        else:
-            text = match.group(1)
+        # Grab all <p> tag text — most reliable across IE page layouts
+        paragraphs = re.findall(r'<p[^>]*>(.*?)</p>', html, re.DOTALL)
+        text = " ".join(paragraphs)
         # Strip all HTML tags
         text = re.sub(r"<[^>]+>", " ", text)
         text = re.sub(r"\s+", " ", text).strip()
-        return text[:2000]
+        # Filter out very short paragraphs (nav/footer noise)
+        words = text.split()
+        if len(words) < 50:
+            return ""
+        return " ".join(words[:600])  # ~2000 chars, enough for a good summary
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
         return ""
@@ -212,8 +211,9 @@ def fetch_and_summarize():
             sections[section] = results[section]
 
         today = get_today_str()
+        IST = pytz.timezone("Asia/Kolkata")
         cache_data = {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(IST).strftime("%Y-%m-%d %I:%M %p IST"),
             "date": today,
             "sections": sections,
         }
