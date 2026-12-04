@@ -83,12 +83,10 @@ def set_available_dates(dates):
 
 
 def is_today_cached():
-    data = redis_get(f"news:{get_today_str()}")
-    if not data:
+    if is_refreshing:
         return False
-    cached_time = datetime.fromisoformat(data.get("timestamp", "2000-01-01"))
-    diff = (datetime.now() - cached_time).total_seconds() / 3600
-    return diff < CACHE_EXPIRY_HOURS
+    data = redis_get(f"news:{get_today_str()}")
+    return data is not None
 
 
 def cleanup_old_archive(dates):
