@@ -169,7 +169,7 @@ def fetch_and_summarize():
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
-        with ThreadPoolExecutor(max_workers=3) as executor:
+        with ThreadPoolExecutor(max_workers=1) as executor:
             futures = {executor.submit(process, item): item for item in all_articles}
             for future in as_completed(futures):
                 section, article = future.result()
