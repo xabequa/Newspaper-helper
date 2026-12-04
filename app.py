@@ -196,10 +196,11 @@ def fetch_and_summarize():
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
-        for item in all_articles:
+        for i, item in enumerate(all_articles):
+            if i > 0:
+                time.sleep(6)
             section, article = process(item)
             results[section].append(article)
-            time.sleep(4)
 
         for section in RSS_FEEDS:
             sections[section] = results[section]
