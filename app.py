@@ -10,7 +10,7 @@ import threading
 
 app = Flask(__name__)
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -47,18 +47,21 @@ Content: {description}
 
 Summary:"""
     try:
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = os.environ.get("OPENROUTER_API_KEY")
         response = requests.post(
-            GEMINI_URL,
+            OPENROUTER_URL,
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {api_key}",
             },
-            json={"contents": [{"parts": [{"text": prompt}]}]},
+            json={
+                "model": "google/gemini-2.0-flash-exp:free",
+                "messages": [{"role": "user", "content": prompt}]
+            },
             timeout=30
         )
         response.raise_for_status()
-        return response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return response.json()["choices"][0]["message"]["content"].strip()
     except Exception as e:
         return f"Summary unavailable: {str(e)}"
 
@@ -137,23 +140,26 @@ def status():
 
 @app.route("/debug")
 def debug():
-    key = os.environ.get("GEMINI_API_KEY", "NOT FOUND")
+    api_key = os.environ.get("OPENROUTER_API_KEY", "NOT FOUND")
     try:
         response = requests.post(
-            GEMINI_URL,
+            OPENROUTER_URL,
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {key}",
+                "Authorization": f"Bearer {api_key}",
             },
-            json={"contents": [{"parts": [{"text": "Say hello"}]}]},
+            json={
+                "model": "google/gemini-2.0-flash-exp:free",
+                "messages": [{"role": "user", "content": "Say hello"}]
+            },
             timeout=15
         )
         api_response = response.json()
     except Exception as e:
         api_response = str(e)
     return jsonify({
-        "key_set": key != "NOT FOUND",
-        "key_preview": key[:10] if key != "NOT FOUND" else "NOT FOUND",
+        "key_set": api_key != "NOT FOUND",
+        "key_preview": api_key[:15] if api_key != "NOT FOUND" else "NOT FOUND",
         "api_test": api_response
     })
 
