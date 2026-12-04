@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 app = Flask(__name__)
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-JSONBIN_URL = "https://api.jsonbin.io/v3/b"
-JSONBIN_KEY = os.environ.get("JSONBIN_KEY")
+UPSTASH_URL = os.environ.get("UPSTASH_URL", "https://precious-urchin-124710.upstash.io")
+UPSTASH_TOKEN = os.environ.get("UPSTASH_TOKEN")
 CACHE_EXPIRY_HOURS = 6
 is_refreshing = False
 
@@ -28,91 +28,45 @@ RSS_FEEDS = {
     "Education & Social": "https://indianexpress.com/section/education/feed/",
 }
 
-# In-memory index: { "2026-12-05": "bin_id", ... }
-archive_index = {}
-index_bin_id = None
+
+def upstash_headers():
+    return {"Authorization": f"Bearer {UPSTASH_TOKEN}"}
 
 
-def jsonbin_headers():
-    return {
-        "Content-Type": "application/json",
-        "X-Master-Key": os.environ.get("JSONBIN_KEY"),
-    }
-
-
-def load_index():
-    global archive_index, index_bin_id
-    # index bin id stored as env var after first run
-    bid = os.environ.get("JSONBIN_INDEX_BIN_ID")
-    if bid:
-        index_bin_id = bid
-        try:
-            res = requests.get(f"{JSONBIN_URL}/{bid}/latest", headers=jsonbin_headers(), timeout=10)
-            archive_index = res.json().get("record", {})
-        except Exception:
-            archive_index = {}
-    else:
-        archive_index = {}
-
-
-def save_index():
-    global index_bin_id
+def redis_set(key, value):
     try:
-        if index_bin_id:
-            requests.put(f"{JSONBIN_URL}/{index_bin_id}", headers=jsonbin_headers(),
-                         json=archive_index, timeout=10)
-        else:
-            res = requests.post(JSONBIN_URL, headers={**jsonbin_headers(), "X-Bin-Name": "newspaper-index"},
-                                json=archive_index, timeout=10)
-            index_bin_id = res.json()["metadata"]["id"]
-            print(f"INDEX BIN ID: {index_bin_id} — add this as JSONBIN_INDEX_BIN_ID on Render!")
+        data = json.dumps(value)
+        res = requests.post(f"{UPSTASH_URL}/set/{key}",
+                            headers=upstash_headers(),
+                            json={"value": data},
+                            timeout=15)
+        return res.json()
     except Exception as e:
-        print(f"Failed to save index: {e}")
-
-
-def save_day_to_jsonbin(date_str, data):
-    try:
-        if date_str in archive_index:
-            bin_id = archive_index[date_str]
-            requests.put(f"{JSONBIN_URL}/{bin_id}", headers=jsonbin_headers(), json=data, timeout=15)
-        else:
-            res = requests.post(JSONBIN_URL, headers={**jsonbin_headers(), "X-Bin-Name": f"newspaper-{date_str}"},
-                                json=data, timeout=15)
-            bin_id = res.json()["metadata"]["id"]
-            archive_index[date_str] = bin_id
-            save_index()
-    except Exception as e:
-        print(f"Failed to save to JSONBin: {e}")
-
-
-def load_day_from_jsonbin(date_str):
-    if date_str not in archive_index:
-        return None
-    try:
-        bin_id = archive_index[date_str]
-        res = requests.get(f"{JSONBIN_URL}/{bin_id}/latest", headers=jsonbin_headers(), timeout=10)
-        return res.json().get("record")
-    except Exception:
+        print(f"Redis SET error: {e}")
         return None
 
 
-def cleanup_old_archive():
-    cutoff = datetime.now() - timedelta(days=30)
-    to_delete = []
-    for date_str in list(archive_index.keys()):
-        try:
-            if datetime.strptime(date_str, "%Y-%m-%d") < cutoff:
-                to_delete.append(date_str)
-        except ValueError:
-            pass
-    for date_str in to_delete:
-        try:
-            bin_id = archive_index.pop(date_str)
-            requests.delete(f"{JSONBIN_URL}/{bin_id}", headers=jsonbin_headers(), timeout=10)
-        except Exception:
-            pass
-    if to_delete:
-        save_index()
+def redis_get(key):
+    try:
+        res = requests.get(f"{UPSTASH_URL}/get/{key}",
+                           headers=upstash_headers(),
+                           timeout=15)
+        result = res.json().get("result")
+        if result:
+            return json.loads(result)
+        return None
+    except Exception as e:
+        print(f"Redis GET error: {e}")
+        return None
+
+
+def redis_delete(key):
+    try:
+        requests.get(f"{UPSTASH_URL}/del/{key}",
+                     headers=upstash_headers(),
+                     timeout=10)
+    except Exception as e:
+        print(f"Redis DEL error: {e}")
 
 
 def get_today_str():
@@ -120,16 +74,35 @@ def get_today_str():
 
 
 def get_available_dates():
-    return sorted(archive_index.keys(), reverse=True)
+    data = redis_get("available_dates")
+    return data if data else []
+
+
+def set_available_dates(dates):
+    redis_set("available_dates", dates)
 
 
 def is_today_cached():
-    data = load_day_from_jsonbin(get_today_str())
+    data = redis_get(f"news:{get_today_str()}")
     if not data:
         return False
     cached_time = datetime.fromisoformat(data.get("timestamp", "2000-01-01"))
     diff = (datetime.now() - cached_time).total_seconds() / 3600
     return diff < CACHE_EXPIRY_HOURS
+
+
+def cleanup_old_archive(dates):
+    cutoff = datetime.now() - timedelta(days=20)
+    new_dates = []
+    for d in dates:
+        try:
+            if datetime.strptime(d, "%Y-%m-%d") < cutoff:
+                redis_delete(f"news:{d}")
+            else:
+                new_dates.append(d)
+        except ValueError:
+            new_dates.append(d)
+    return new_dates
 
 
 def summarize_article(title, description):
@@ -165,7 +138,6 @@ def fetch_and_summarize():
     is_refreshing = True
     sections = {}
     try:
-        # collect all articles first
         all_articles = []
         for section, url in RSS_FEEDS.items():
             feed = feedparser.parse(url)
@@ -177,7 +149,6 @@ def fetch_and_summarize():
                 description = re.sub(r"<[^>]+>", "", description)
                 all_articles.append((section, title, description, link, published))
 
-        # summarize in parallel with 5 workers
         results = {section: [] for section in RSS_FEEDS}
 
         def process(item):
@@ -192,7 +163,6 @@ def fetch_and_summarize():
                 section, article = future.result()
                 results[section].append(article)
 
-        # preserve section order
         for section in RSS_FEEDS:
             sections[section] = results[section]
 
@@ -202,23 +172,28 @@ def fetch_and_summarize():
             "date": today,
             "sections": sections,
         }
-        save_day_to_jsonbin(today, cache_data)
-        cleanup_old_archive()
+
+        redis_set(f"news:{today}", cache_data)
+
+        dates = get_available_dates()
+        if today not in dates:
+            dates.append(today)
+        dates = sorted(set(dates), reverse=True)
+        dates = cleanup_old_archive(dates)
+        set_available_dates(dates)
+
+        print(f"Saved {today} to Redis successfully.")
     finally:
         is_refreshing = False
 
     return sections
 
 
-# Load index on startup
-load_index()
-
-
 @app.route("/")
 def index():
     today = get_today_str()
     available_dates = get_available_dates()
-    data = load_day_from_jsonbin(today)
+    data = redis_get(f"news:{today}")
     sections = data.get("sections", {}) if data else {}
     last_updated = data.get("timestamp") if data else None
     return render_template("index.html",
@@ -232,7 +207,7 @@ def index():
 @app.route("/date/<date_str>")
 def view_date(date_str):
     available_dates = get_available_dates()
-    data = load_day_from_jsonbin(date_str)
+    data = redis_get(f"news:{date_str}")
     sections = data.get("sections", {}) if data else {}
     last_updated = data.get("timestamp") if data else None
     return render_template("index.html",
@@ -283,16 +258,16 @@ def debug():
         api_response = str(e)
     return jsonify({
         "key_set": api_key != "NOT FOUND",
-        "key_preview": api_key[:10] if api_key != "NOT FOUND" else "NOT FOUND",
-        "index_bin_id": index_bin_id,
+        "upstash_url": UPSTASH_URL,
         "available_dates": get_available_dates(),
+        "today_cached": is_today_cached(),
         "api_test": api_response
     })
 
 
 @app.route("/api/news")
 def api_news():
-    data = load_day_from_jsonbin(get_today_str())
+    data = redis_get(f"news:{get_today_str()}")
     if data:
         return jsonify(data)
     return jsonify({"error": "No data yet. Click Refresh."})
