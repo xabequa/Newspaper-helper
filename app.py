@@ -204,7 +204,7 @@ def fetch_and_summarize():
 
         for i, item in enumerate(all_articles):
             if i > 0:
-                time.sleep(5)
+                time.sleep(3)
             section, article = process(item)
             results[section].append(article)
 
