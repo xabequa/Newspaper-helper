@@ -49,9 +49,12 @@ Summary:"""
     try:
         api_key = os.environ.get("GEMINI_API_KEY")
         url = f"{GEMINI_BASE_URL}?key={api_key}"
-        response = requests.post(url, json={
-            "contents": [{"parts": [{"text": prompt}]}]
-        }, timeout=30)
+        response = requests.post(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=30
+        )
         response.raise_for_status()
         return response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception as e:
@@ -133,10 +136,22 @@ def status():
 @app.route("/debug")
 def debug():
     key = os.environ.get("GEMINI_API_KEY", "NOT FOUND")
+    # test the API directly
+    try:
+        url = f"{GEMINI_BASE_URL}?key={key}"
+        response = requests.post(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
+            json={"contents": [{"parts": [{"text": "Say hello"}]}]},
+            timeout=15
+        )
+        api_response = response.json()
+    except Exception as e:
+        api_response = str(e)
     return jsonify({
         "key_set": key != "NOT FOUND",
         "key_preview": key[:10] if key != "NOT FOUND" else "NOT FOUND",
-        "all_env_keys": [k for k in os.environ.keys() if "GEMINI" in k.upper()]
+        "api_test": api_response
     })
 
 
