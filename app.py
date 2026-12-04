@@ -10,8 +10,7 @@ import threading
 
 app = Flask(__name__)
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_API_KEY}"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -48,7 +47,9 @@ Content: {description}
 
 Summary:"""
     try:
-        response = requests.post(GEMINI_URL, json={
+        api_key = os.environ.get("GEMINI_API_KEY")
+        url = f"{GEMINI_BASE_URL}?key={api_key}"
+        response = requests.post(url, json={
             "contents": [{"parts": [{"text": prompt}]}]
         }, timeout=30)
         response.raise_for_status()
@@ -134,7 +135,8 @@ def debug():
     key = os.environ.get("GEMINI_API_KEY", "NOT FOUND")
     return jsonify({
         "key_set": key != "NOT FOUND",
-        "key_preview": key[:10] if key != "NOT FOUND" else "NOT FOUND"
+        "key_preview": key[:10] if key != "NOT FOUND" else "NOT FOUND",
+        "all_env_keys": [k for k in os.environ.keys() if "GEMINI" in k.upper()]
     })
 
 
