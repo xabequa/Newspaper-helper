@@ -1,15 +1,15 @@
 import os
 import json
 import feedparser
-import google.generativeai as genai
+import requests
 from flask import Flask, render_template, jsonify
 from datetime import datetime
 import time
 
 app = Flask(__name__)
 
-genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
-model = genai.GenerativeModel("gemini-1.5-flash")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_API_KEY}"
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -45,8 +45,11 @@ Content: {description}
 
 Summary:"""
     try:
-        response = model.generate_content(prompt)
-        return response.text.strip()
+        response = requests.post(GEMINI_URL, json={
+            "contents": [{"parts": [{"text": prompt}]}]
+        }, timeout=30)
+        response.raise_for_status()
+        return response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception as e:
         return f"Summary unavailable: {str(e)}"
 
