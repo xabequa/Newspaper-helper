@@ -1,10 +1,12 @@
 import os
 import json
+import re
 import feedparser
 import requests
 from flask import Flask, render_template, jsonify
 from datetime import datetime
 import time
+import threading
 
 app = Flask(__name__)
 
@@ -24,6 +26,7 @@ RSS_FEEDS = {
 
 CACHE_FILE = "cache.json"
 CACHE_EXPIRY_HOURS = 6
+is_refreshing = False
 
 
 def is_cache_valid():
@@ -55,40 +58,41 @@ Summary:"""
 
 
 def fetch_and_summarize():
+    global is_refreshing
+    is_refreshing = True
     sections = {}
-    for section, url in RSS_FEEDS.items():
-        feed = feedparser.parse(url)
-        articles = []
-        # limit to 5 articles per section to stay within free API limits
-        for entry in feed.entries[:5]:
-            title = entry.get("title", "No title")
-            description = entry.get("summary", entry.get("description", ""))
-            link = entry.get("link", "#")
-            published = entry.get("published", "")
+    try:
+        for section, url in RSS_FEEDS.items():
+            feed = feedparser.parse(url)
+            articles = []
+            for entry in feed.entries[:5]:
+                title = entry.get("title", "No title")
+                description = entry.get("summary", entry.get("description", ""))
+                link = entry.get("link", "#")
+                published = entry.get("published", "")
+                description = re.sub(r"<[^>]+>", "", description)
 
-            # strip HTML tags from description
-            import re
-            description = re.sub(r"<[^>]+>", "", description)
+                print(f"Summarizing: {title[:60]}...")
+                summary = summarize_article(title, description)
+                time.sleep(1)
 
-            print(f"Summarizing: {title[:60]}...")
-            summary = summarize_article(title, description)
-            time.sleep(1)  # stay within rate limits
+                articles.append({
+                    "title": title,
+                    "link": link,
+                    "published": published,
+                    "summary": summary,
+                })
 
-            articles.append({
-                "title": title,
-                "link": link,
-                "published": published,
-                "summary": summary,
-            })
+            sections[section] = articles
 
-        sections[section] = articles
-
-    cache_data = {
-        "timestamp": datetime.now().isoformat(),
-        "sections": sections,
-    }
-    with open(CACHE_FILE, "w") as f:
-        json.dump(cache_data, f, indent=2)
+        cache_data = {
+            "timestamp": datetime.now().isoformat(),
+            "sections": sections,
+        }
+        with open(CACHE_FILE, "w") as f:
+            json.dump(cache_data, f, indent=2)
+    finally:
+        is_refreshing = False
 
     return sections
 
@@ -103,13 +107,26 @@ def index():
     else:
         sections = {}
         last_updated = None
-    return render_template("index.html", sections=sections, last_updated=last_updated)
+    return render_template("index.html", sections=sections, last_updated=last_updated, is_refreshing=is_refreshing)
 
 
 @app.route("/refresh")
 def refresh():
-    sections = fetch_and_summarize()
-    return jsonify({"status": "done", "sections_count": len(sections)})
+    global is_refreshing
+    if is_refreshing:
+        return jsonify({"status": "already_running"})
+    thread = threading.Thread(target=fetch_and_summarize)
+    thread.daemon = True
+    thread.start()
+    return jsonify({"status": "started"})
+
+
+@app.route("/status")
+def status():
+    return jsonify({
+        "is_refreshing": is_refreshing,
+        "cache_valid": is_cache_valid()
+    })
 
 
 @app.route("/api/news")
@@ -117,9 +134,7 @@ def api_news():
     if is_cache_valid():
         with open(CACHE_FILE) as f:
             return jsonify(json.load(f))
-    sections = fetch_and_summarize()
-    with open(CACHE_FILE) as f:
-        return jsonify(json.load(f))
+    return jsonify({"error": "No cache yet. Click Refresh."})
 
 
 if __name__ == "__main__":

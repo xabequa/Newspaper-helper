@@ -279,19 +279,45 @@
 
     try {
       const res = await fetch('/refresh');
-      if (res.ok) {
-        window.location.reload();
+      const data = await res.json();
+      if (data.status === 'started' || data.status === 'already_running') {
+        pollForCompletion();
       } else {
-        alert('Something went wrong. Check server logs.');
+        alert('Something went wrong.');
+        btn.disabled = false;
+        btn.textContent = 'Refresh Today\'s News';
+        overlay.classList.remove('show');
       }
     } catch (e) {
       alert('Could not reach server: ' + e.message);
-    } finally {
       btn.disabled = false;
       btn.textContent = 'Refresh Today\'s News';
       overlay.classList.remove('show');
     }
   }
+
+  function pollForCompletion() {
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch('/status');
+        const data = await res.json();
+        if (!data.is_refreshing && data.cache_valid) {
+          clearInterval(interval);
+          window.location.reload();
+        }
+      } catch (e) {
+        // keep polling
+      }
+    }, 5000);
+  }
+
+  // auto-poll if refresh was already running when page loaded
+  {% if is_refreshing %}
+  document.getElementById('refreshBtn').disabled = true;
+  document.getElementById('refreshBtn').textContent = 'Refreshing…';
+  document.getElementById('loadingOverlay').classList.add('show');
+  pollForCompletion();
+  {% endif %}
 
   // smooth scroll for nav tabs
   document.querySelectorAll('.nav-tab').forEach(tab => {
