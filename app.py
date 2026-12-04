@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import pytz
 
 app = Flask(__name__)
 
@@ -315,6 +316,27 @@ def api_news():
     if data:
         return jsonify(data)
     return jsonify({"error": "No data yet. Click Refresh."})
+
+
+def scheduler_loop():
+    IST = pytz.timezone("Asia/Kolkata")
+    while True:
+        now = datetime.now(IST)
+        # Trigger at 6:00 AM IST every day
+        if now.hour == 6 and now.minute == 0:
+            if not is_today_cached() and not is_refreshing:
+                print("Scheduled 6AM IST refresh starting...")
+                thread = threading.Thread(target=fetch_and_summarize)
+                thread.daemon = True
+                thread.start()
+            time.sleep(60)
+        else:
+            time.sleep(30)
+
+
+# Start background scheduler
+_scheduler = threading.Thread(target=scheduler_loop, daemon=True)
+_scheduler.start()
 
 
 if __name__ == "__main__":
