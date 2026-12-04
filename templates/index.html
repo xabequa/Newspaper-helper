@@ -4,192 +4,295 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Shalmali's Newspaper Helper</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: 'Georgia', serif;
-      background: #f5f0e8;
-      color: #1a1a1a;
+      font-family: 'Inter', sans-serif;
+      background: #f0f4ff;
+      color: #1a1a2e;
     }
 
+    /* ── Header ── */
     header {
-      background: #c0392b;
-      color: white;
-      padding: 20px 40px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      padding: 36px 48px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      top: -60px; right: -60px;
+      width: 300px; height: 300px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 50%;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -80px; left: 20%;
+      width: 200px; height: 200px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 50%;
+    }
+    .header-inner {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 16px;
     }
-
-    header h1 { font-size: 1.8rem; letter-spacing: 1px; }
-    header p { font-size: 0.85rem; opacity: 0.85; }
-
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: white;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+    .header-quote {
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.8);
+      font-style: italic;
+      margin-top: 6px;
+    }
     .refresh-btn {
       background: white;
-      color: #c0392b;
+      color: #764ba2;
       border: none;
-      padding: 10px 22px;
-      border-radius: 4px;
+      padding: 12px 26px;
+      border-radius: 50px;
       font-size: 0.9rem;
-      font-weight: bold;
+      font-weight: 600;
       cursor: pointer;
-      transition: opacity 0.2s;
+      transition: all 0.2s;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+      white-space: nowrap;
     }
-    .refresh-btn:hover { opacity: 0.8; }
-    .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .refresh-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+    .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
+    /* ── Meta bar ── */
     .meta {
       text-align: center;
-      padding: 10px;
-      font-size: 0.8rem;
-      color: #666;
-      background: #ece8df;
-      border-bottom: 1px solid #d5cfc4;
+      padding: 8px;
+      font-size: 0.78rem;
+      color: #888;
+      background: #fff;
+      border-bottom: 1px solid #e8e8f0;
     }
 
-    /* Date archive bar */
+    /* ── Date archive bar ── */
     .date-bar {
-      background: #2c2c2c;
-      padding: 10px 40px;
+      background: #1a1a2e;
+      padding: 10px 48px;
       display: flex;
       align-items: center;
       gap: 8px;
       overflow-x: auto;
       scrollbar-width: thin;
+      scrollbar-color: #444 #1a1a2e;
     }
     .date-bar span {
-      color: #aaa;
-      font-size: 0.8rem;
+      color: #888;
+      font-size: 0.75rem;
       white-space: nowrap;
       margin-right: 4px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
     }
     .date-pill {
       padding: 5px 14px;
       border-radius: 20px;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       white-space: nowrap;
       text-decoration: none;
-      background: #444;
-      color: #ddd;
+      background: #2d2d44;
+      color: #bbb;
       transition: all 0.2s;
       border: 1px solid transparent;
     }
-    .date-pill:hover { background: #c0392b; color: white; }
-    .date-pill.active { background: #c0392b; color: white; border-color: #e74c3c; }
+    .date-pill:hover { background: #667eea; color: white; }
+    .date-pill.active {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border-color: rgba(255,255,255,0.2);
+    }
 
-    /* Section nav tabs */
+    /* ── Section nav ── */
     .nav-tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 14px 40px;
-      background: #fff;
-      border-bottom: 2px solid #c0392b;
+      gap: 8px;
+      padding: 14px 48px;
+      background: white;
+      border-bottom: 1px solid #e8e8f0;
       position: sticky;
       top: 0;
       z-index: 10;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
     }
     .nav-tab {
-      padding: 6px 16px;
+      padding: 6px 18px;
       border-radius: 20px;
-      border: 1px solid #c0392b;
-      color: #c0392b;
-      font-size: 0.85rem;
+      border: 1.5px solid #667eea;
+      color: #667eea;
+      font-size: 0.82rem;
+      font-weight: 500;
       cursor: pointer;
       background: white;
       transition: all 0.2s;
       text-decoration: none;
     }
-    .nav-tab:hover, .nav-tab.active { background: #c0392b; color: white; }
+    .nav-tab:hover, .nav-tab.active {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border-color: transparent;
+    }
 
+    /* ── Main content ── */
     main {
-      max-width: 1100px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 30px 20px;
+      padding: 32px 24px;
     }
 
     .viewing-date {
-      font-size: 0.9rem;
-      color: #888;
-      margin-bottom: 24px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid #ddd;
+      font-size: 0.85rem;
+      color: #999;
+      margin-bottom: 28px;
     }
-    .viewing-date strong { color: #c0392b; }
+    .viewing-date strong { color: #667eea; }
 
-    .section-block { margin-bottom: 50px; }
+    .section-block { margin-bottom: 56px; }
 
     .section-title {
-      font-size: 1.4rem;
-      font-weight: bold;
-      color: #c0392b;
-      border-bottom: 2px solid #c0392b;
-      padding-bottom: 8px;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #1a1a2e;
       margin-bottom: 20px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 2px;
+      background: linear-gradient(90deg, #667eea, transparent);
+      border-radius: 2px;
     }
 
     .articles-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
       gap: 20px;
     }
 
     .article-card {
       background: white;
-      border-radius: 8px;
-      padding: 20px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      border-top: 4px solid #c0392b;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 2px 12px rgba(102, 126, 234, 0.08);
+      border: 1px solid rgba(102, 126, 234, 0.1);
       display: flex;
       flex-direction: column;
       gap: 10px;
+      transition: all 0.25s;
+      position: relative;
+      overflow: hidden;
+    }
+    .article-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #667eea, #f093fb);
+    }
+    .article-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 30px rgba(102, 126, 234, 0.18);
     }
 
-    .article-title { font-size: 1rem; font-weight: bold; line-height: 1.4; color: #1a1a1a; }
+    .article-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #1a1a2e;
+    }
     .article-title a { color: inherit; text-decoration: none; }
-    .article-title a:hover { color: #c0392b; text-decoration: underline; }
-    .article-date { font-size: 0.75rem; color: #999; }
-    .article-summary { font-size: 0.88rem; line-height: 1.7; color: #333; flex: 1; }
-    .read-more { font-size: 0.8rem; color: #c0392b; text-decoration: none; font-weight: bold; align-self: flex-start; }
-    .read-more:hover { text-decoration: underline; }
+    .article-title a:hover { color: #667eea; }
 
-    .empty-state { text-align: center; padding: 60px 20px; color: #888; }
-    .empty-state h2 { font-size: 1.3rem; margin-bottom: 10px; }
+    .article-date {
+      font-size: 0.72rem;
+      color: #bbb;
+      font-weight: 500;
+    }
+
+    .article-summary {
+      font-size: 0.875rem;
+      line-height: 1.75;
+      color: #555;
+      flex: 1;
+    }
+
+    .read-more {
+      font-size: 0.8rem;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: gap 0.2s;
+    }
+    .read-more:hover { gap: 8px; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 80px 20px;
+      color: #aaa;
+    }
+    .empty-state .emoji { font-size: 3rem; margin-bottom: 16px; }
+    .empty-state h2 { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: #555; margin-bottom: 10px; }
     .empty-state p { font-size: 0.9rem; }
 
+    /* ── Loading overlay ── */
     .loading-overlay {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.5);
+      background: rgba(26, 26, 46, 0.75);
+      backdrop-filter: blur(4px);
       z-index: 100;
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      gap: 16px;
+      gap: 20px;
       color: white;
-      font-size: 1.1rem;
     }
     .loading-overlay.show { display: flex; }
-
+    .loading-text { font-size: 1rem; opacity: 0.9; }
     .spinner {
-      width: 48px; height: 48px;
-      border: 5px solid rgba(255,255,255,0.3);
-      border-top-color: white;
+      width: 52px; height: 52px;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top-color: #f093fb;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     @media (max-width: 600px) {
-      header { padding: 16px 20px; }
-      .date-bar { padding: 10px 16px; }
-      .nav-tabs { padding: 12px 16px; }
+      header { padding: 24px 20px; }
+      header h1 { font-size: 1.6rem; }
+      .date-bar, .nav-tabs { padding: 10px 16px; }
       main { padding: 20px 12px; }
     }
   </style>
@@ -198,35 +301,34 @@
 
 <div class="loading-overlay" id="loadingOverlay">
   <div class="spinner"></div>
-  <p>Fetching & summarizing articles… this may take 2-3 minutes</p>
+  <div class="loading-text">Fetching & summarizing articles… sit tight!</div>
 </div>
 
 <header>
-  <div>
-    <h1>Shalmali's Newspaper Helper</h1>
-    <p>Powered by Groq AI • Summaries in 10-15 lines • 30-day archive</p>
+  <div class="header-inner">
+    <div>
+      <h1>Shalmali's Newspaper Helper</h1>
+      <div class="header-quote">"The more that you read, the more things you will know." — Dr. Seuss</div>
+    </div>
+    <button class="refresh-btn" onclick="refreshNews()" id="refreshBtn">
+      ↻ &nbsp;Refresh Today's News
+    </button>
   </div>
-  <button class="refresh-btn" onclick="refreshNews()" id="refreshBtn">
-    Refresh Today's News
-  </button>
 </header>
 
 {% if last_updated %}
 <div class="meta">Last updated: {{ last_updated[:19].replace('T', ' ') }}</div>
 {% endif %}
 
-<!-- Date archive bar -->
 {% if available_dates %}
 <div class="date-bar">
   <span>Archive:</span>
   {% for d in available_dates %}
-    <a class="date-pill {% if d == selected_date %}active{% endif %}"
-       href="/date/{{ d }}">{{ d }}</a>
+    <a class="date-pill {% if d == selected_date %}active{% endif %}" href="/date/{{ d }}">{{ d }}</a>
   {% endfor %}
 </div>
 {% endif %}
 
-<!-- Section nav -->
 {% if sections %}
 <nav class="nav-tabs">
   {% for section in sections %}
@@ -264,8 +366,9 @@
     {% endfor %}
   {% else %}
     <div class="empty-state">
+      <div class="emoji">📰</div>
       <h2>No articles for {{ selected_date }}</h2>
-      <p>{% if selected_date == selected_date %}Click <strong>Refresh Today's News</strong> to fetch and summarize today's articles.{% else %}No data was saved for this date.{% endif %}</p>
+      <p>Click <strong>Refresh Today's News</strong> to fetch and summarize today's articles.</p>
     </div>
   {% endif %}
 </main>
@@ -286,13 +389,13 @@
       } else {
         alert('Something went wrong.');
         btn.disabled = false;
-        btn.textContent = "Refresh Today's News";
+        btn.innerHTML = '↻ &nbsp;Refresh Today\'s News';
         overlay.classList.remove('show');
       }
     } catch (e) {
       alert('Could not reach server: ' + e.message);
       btn.disabled = false;
-      btn.textContent = "Refresh Today's News";
+      btn.innerHTML = '↻ &nbsp;Refresh Today\'s News';
       overlay.classList.remove('show');
     }
   }
