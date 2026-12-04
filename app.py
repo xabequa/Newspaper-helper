@@ -158,12 +158,14 @@ Summary:"""
             if response.status_code == 429:
                 retry_after = float(response.headers.get("retry-after", 0))
                 error_msg = response.json().get("error", {}).get("message", "")
-                # Parse "Please try again in Xs" from error message
                 match = re.search(r"try again in (\d+\.?\d*)s", error_msg)
                 if match:
                     retry_after = float(match.group(1)) + 1
                 elif retry_after == 0:
                     retry_after = 10
+                # Cap at 60s — if Groq says wait longer, we've hit daily limit, skip article
+                if retry_after > 60:
+                    return "Summary unavailable: daily rate limit reached"
                 print(f"Rate limited, waiting {retry_after:.1f}s (attempt {attempt+1})...")
                 time.sleep(retry_after)
                 continue
