@@ -20,9 +20,7 @@ RSS_FEEDS = {
     "India": "https://indianexpress.com/section/india/feed/",
     "World": "https://indianexpress.com/section/world/feed/",
     "Business": "https://indianexpress.com/section/business/feed/",
-    "Sports": "https://indianexpress.com/section/sports/feed/",
     "Technology": "https://indianexpress.com/section/technology/feed/",
-    "Entertainment": "https://indianexpress.com/section/entertainment/feed/",
     "Opinion": "https://indianexpress.com/section/opinion/feed/",
 }
 
@@ -108,7 +106,7 @@ def fetch_and_summarize():
         for section, url in RSS_FEEDS.items():
             feed = feedparser.parse(url)
             articles = []
-            for entry in feed.entries[:5]:
+            for entry in feed.entries[:20]:
                 title = entry.get("title", "No title")
                 description = entry.get("summary", entry.get("description", ""))
                 link = entry.get("link", "#")
