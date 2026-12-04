@@ -4,13 +4,16 @@ import re
 import feedparser
 import requests
 from flask import Flask, render_template, jsonify
-from datetime import datetime
+from datetime import datetime, timedelta
 import time
 import threading
 
 app = Flask(__name__)
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+ARCHIVE_DIR = "archive"
+CACHE_EXPIRY_HOURS = 6
+is_refreshing = False
 
 RSS_FEEDS = {
     "Top Stories": "https://indianexpress.com/feed/",
@@ -23,19 +26,50 @@ RSS_FEEDS = {
     "Opinion": "https://indianexpress.com/section/opinion/feed/",
 }
 
-CACHE_FILE = "cache.json"
-CACHE_EXPIRY_HOURS = 6
-is_refreshing = False
+
+def get_archive_path(date_str):
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
+    return os.path.join(ARCHIVE_DIR, f"{date_str}.json")
 
 
-def is_cache_valid():
-    if not os.path.exists(CACHE_FILE):
+def get_today_str():
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def is_today_cached():
+    path = get_archive_path(get_today_str())
+    if not os.path.exists(path):
         return False
-    with open(CACHE_FILE) as f:
+    with open(path) as f:
         data = json.load(f)
     cached_time = datetime.fromisoformat(data.get("timestamp", "2000-01-01"))
     diff = (datetime.now() - cached_time).total_seconds() / 3600
     return diff < CACHE_EXPIRY_HOURS
+
+
+def get_available_dates():
+    if not os.path.exists(ARCHIVE_DIR):
+        return []
+    dates = []
+    for fname in os.listdir(ARCHIVE_DIR):
+        if fname.endswith(".json"):
+            dates.append(fname.replace(".json", ""))
+    return sorted(dates, reverse=True)
+
+
+def cleanup_old_archive():
+    cutoff = datetime.now() - timedelta(days=30)
+    if not os.path.exists(ARCHIVE_DIR):
+        return
+    for fname in os.listdir(ARCHIVE_DIR):
+        if fname.endswith(".json"):
+            date_str = fname.replace(".json", "")
+            try:
+                file_date = datetime.strptime(date_str, "%Y-%m-%d")
+                if file_date < cutoff:
+                    os.remove(os.path.join(ARCHIVE_DIR, fname))
+            except ValueError:
+                pass
 
 
 def summarize_article(title, description):
@@ -94,12 +128,16 @@ def fetch_and_summarize():
 
             sections[section] = articles
 
+        today = get_today_str()
         cache_data = {
             "timestamp": datetime.now().isoformat(),
+            "date": today,
             "sections": sections,
         }
-        with open(CACHE_FILE, "w") as f:
+        with open(get_archive_path(today), "w") as f:
             json.dump(cache_data, f, indent=2)
+
+        cleanup_old_archive()
     finally:
         is_refreshing = False
 
@@ -108,15 +146,44 @@ def fetch_and_summarize():
 
 @app.route("/")
 def index():
-    if is_cache_valid():
-        with open(CACHE_FILE) as f:
+    today = get_today_str()
+    available_dates = get_available_dates()
+    path = get_archive_path(today)
+    if os.path.exists(path):
+        with open(path) as f:
             data = json.load(f)
         sections = data["sections"]
         last_updated = data["timestamp"]
     else:
         sections = {}
         last_updated = None
-    return render_template("index.html", sections=sections, last_updated=last_updated, is_refreshing=is_refreshing)
+    return render_template("index.html",
+                           sections=sections,
+                           last_updated=last_updated,
+                           is_refreshing=is_refreshing,
+                           available_dates=available_dates,
+                           selected_date=today)
+
+
+@app.route("/date/<date_str>")
+def view_date(date_str):
+    today = get_today_str()
+    available_dates = get_available_dates()
+    path = get_archive_path(date_str)
+    if os.path.exists(path):
+        with open(path) as f:
+            data = json.load(f)
+        sections = data["sections"]
+        last_updated = data["timestamp"]
+    else:
+        sections = {}
+        last_updated = None
+    return render_template("index.html",
+                           sections=sections,
+                           last_updated=last_updated,
+                           is_refreshing=is_refreshing,
+                           available_dates=available_dates,
+                           selected_date=date_str)
 
 
 @app.route("/refresh")
@@ -134,7 +201,7 @@ def refresh():
 def status():
     return jsonify({
         "is_refreshing": is_refreshing,
-        "cache_valid": is_cache_valid()
+        "cache_valid": is_today_cached()
     })
 
 
@@ -166,10 +233,11 @@ def debug():
 
 @app.route("/api/news")
 def api_news():
-    if is_cache_valid():
-        with open(CACHE_FILE) as f:
+    path = get_archive_path(get_today_str())
+    if os.path.exists(path):
+        with open(path) as f:
             return jsonify(json.load(f))
-    return jsonify({"error": "No cache yet. Click Refresh."})
+    return jsonify({"error": "No data yet. Click Refresh."})
 
 
 if __name__ == "__main__":
