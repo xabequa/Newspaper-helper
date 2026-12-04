@@ -52,11 +52,14 @@ def redis_get(key):
         res = requests.get(f"{UPSTASH_URL}/get/{key}",
                            headers={"Authorization": f"Bearer {token}"},
                            timeout=15)
-        print(f"Redis GET {key}: status={res.status_code} body={res.text[:200]}")
         result = res.json().get("result")
-        if result:
-            return json.loads(result)
-        return None
+        if not result:
+            return None
+        parsed = json.loads(result)
+        # unwrap {"value": "..."} if present
+        if isinstance(parsed, dict) and "value" in parsed:
+            return json.loads(parsed["value"])
+        return parsed
     except Exception as e:
         print(f"Redis GET error: {e}")
         return None
