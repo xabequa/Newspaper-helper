@@ -3,12 +3,13 @@ import json
 import re
 import feedparser
 import requests
+from zoneinfo import ZoneInfo
 from flask import Flask, render_template, jsonify
 from datetime import datetime, timedelta
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import pytz
+IST = ZoneInfo("Asia/Kolkata")
 
 app = Flask(__name__)
 
@@ -216,7 +217,7 @@ def fetch_and_summarize():
             sections[section] = results[section]
 
         today = get_today_str()
-        IST = pytz.timezone("Asia/Kolkata")
+        IST = ZoneInfo("Asia/Kolkata")
         cache_data = {
             "timestamp": datetime.now(IST).strftime("%Y-%m-%d %I:%M %p IST"),
             "date": today,
