@@ -34,7 +34,9 @@ RSS_FEEDS = {
 }
 
 SECTION_LIMITS = {
-    "India": 30,
+    "India": 40,
+    "UPSC Current Affairs": 10,
+    "Health": 10,
 }
 
 
