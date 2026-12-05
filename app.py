@@ -250,9 +250,18 @@ def fetch_and_summarize():
 
 @app.route("/")
 def index():
+    global is_refreshing
     today = get_today_str()
     available_dates = get_available_dates()
     data = redis_get(f"news:{today}")
+    # Auto-trigger if past 7:30pm IST and today's data not cached
+    if not data and not is_refreshing:
+        IST = ZoneInfo("Asia/Kolkata")
+        now = datetime.now(IST)
+        if now.hour >= 19 and now.minute >= 30:
+            thread = threading.Thread(target=fetch_and_summarize)
+            thread.daemon = True
+            thread.start()
     sections = data.get("sections", {}) if data else {}
     last_updated = data.get("timestamp") if data else None
     return render_template("index.html",
