@@ -104,7 +104,7 @@ def is_today_cached():
 
 
 def cleanup_old_archive(dates):
-    cutoff = datetime.now() - timedelta(days=20)
+    cutoff = datetime.now() - timedelta(days=30)
     new_dates = []
     for d in dates:
         try:
