@@ -30,8 +30,11 @@ RSS_FEEDS = {
     "Education & Social": "https://indianexpress.com/section/education/feed/",
     "Explained": "https://indianexpress.com/section/explained/feed/",
     "UPSC Current Affairs": "https://indianexpress.com/section/upsc-current-affairs/feed/",
-    "Science": "https://indianexpress.com/section/science/feed/",
     "Health": "https://indianexpress.com/section/health/feed/",
+}
+
+SECTION_LIMITS = {
+    "India": 30,
 }
 
 
@@ -193,7 +196,8 @@ def fetch_and_summarize():
         all_articles = []
         for section, url in RSS_FEEDS.items():
             feed = feedparser.parse(url)
-            for entry in feed.entries[:15]:
+            limit = SECTION_LIMITS.get(section, 15)
+            for entry in feed.entries[:limit]:
                 title = entry.get("title", "No title")
                 description = entry.get("summary", entry.get("description", ""))
                 link = entry.get("link", "#")
