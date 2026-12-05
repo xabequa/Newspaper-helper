@@ -26,10 +26,12 @@ RSS_FEEDS = {
     "World": "https://indianexpress.com/section/world/feed/",
     "Business & Economy": "https://indianexpress.com/section/business/feed/",
     "Science & Technology": "https://indianexpress.com/section/technology/feed/",
-    "Environment": "https://indianexpress.com/section/environment/feed/",
-    "Defence": "https://indianexpress.com/section/defence/feed/",
     "Opinion": "https://indianexpress.com/section/opinion/feed/",
     "Education & Social": "https://indianexpress.com/section/education/feed/",
+    "Explained": "https://indianexpress.com/section/explained/feed/",
+    "UPSC Current Affairs": "https://indianexpress.com/section/upsc-current-affairs/feed/",
+    "Science": "https://indianexpress.com/section/science/feed/",
+    "Health": "https://indianexpress.com/section/health/feed/",
 }
 
 
