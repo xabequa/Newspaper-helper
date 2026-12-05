@@ -405,6 +405,11 @@
       const data = await res.json();
       if (data.status === 'started' || data.status === 'already_running') {
         pollForCompletion();
+      } else if (data.status === 'already_cached') {
+        overlay.classList.remove('show');
+        btn.disabled = false;
+        btn.innerHTML = '↻ &nbsp;Refresh Today\'s News';
+        alert("Today's articles are already loaded. Use /refresh?force=true in the URL bar to force a re-fetch.");
       } else {
         alert('Something went wrong.');
         btn.disabled = false;

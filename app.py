@@ -4,7 +4,7 @@ import re
 import feedparser
 import requests
 from zoneinfo import ZoneInfo
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, request
 from datetime import datetime, timedelta
 import time
 import threading
@@ -297,6 +297,9 @@ def refresh():
     global is_refreshing
     if is_refreshing:
         return jsonify({"status": "already_running"})
+    force = request.args.get("force", "").lower() == "true"
+    if not force and is_today_cached():
+        return jsonify({"status": "already_cached"})
     thread = threading.Thread(target=fetch_and_summarize)
     thread.daemon = True
     thread.start()
