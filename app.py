@@ -132,7 +132,7 @@ def fetch_article_text(url):
                 data = json.loads(j)
                 body = data.get("articleBody", "")
                 if len(body) > 100:
-                    return body[:3000]
+                    return body[:1500]
         return ""
     except Exception as e:
         print(f"Failed to fetch article text: {e}")
