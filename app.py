@@ -306,6 +306,17 @@ def refresh():
     return jsonify({"status": "started"})
 
 
+@app.route("/delete-today")
+def delete_today():
+    today = get_today_str()
+    redis_delete(f"news:{today}")
+    dates = get_available_dates()
+    if today in dates:
+        dates.remove(today)
+        set_available_dates(dates)
+    return jsonify({"status": "deleted", "date": today})
+
+
 @app.route("/status")
 def status():
     pct = int((progress_current / progress_total) * 100) if progress_total > 0 else 0
