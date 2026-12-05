@@ -4,7 +4,7 @@ import re
 import feedparser
 import requests
 from zoneinfo import ZoneInfo
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify
 from datetime import datetime, timedelta
 import time
 import threading
@@ -194,6 +194,7 @@ def fetch_and_summarize():
     progress_current = 0
     progress_total = 0
     sections = {}
+    today = get_today_str()
     try:
         all_articles = []
         for section, url in RSS_FEEDS.items():
@@ -208,7 +209,19 @@ def fetch_and_summarize():
                 all_articles.append((section, title, description, link, published))
 
         progress_total = len(all_articles)
+
+        # Load any previously saved partial results to resume from
+        existing = redis_get(f"news:{today}")
         results = {section: [] for section in RSS_FEEDS}
+        already_done_links = set()
+        if existing and "sections" in existing:
+            for section, articles in existing["sections"].items():
+                for article in articles:
+                    if article.get("summary") and "unavailable" not in article["summary"].lower():
+                        results[section].append(article)
+                        already_done_links.add(article["link"])
+            progress_current = len(already_done_links)
+            print(f"Resuming from {progress_current} already-summarized articles.")
 
         def process(item):
             section, title, description, link, published = item
@@ -220,25 +233,29 @@ def fetch_and_summarize():
             summary = summarize_article(title, description)
             return section, {"title": title, "link": link, "published": published, "summary": summary}
 
+        first = True
         for i, item in enumerate(all_articles):
-            if i > 0:
+            link = item[3]
+            if link in already_done_links:
+                continue
+            if not first:
                 time.sleep(4)
+            first = False
             section, article = process(item)
             results[section].append(article)
-            progress_current = i + 1
+            progress_current += 1
+
+            # Save progress to Redis after every article so partial data is always available
+            IST = ZoneInfo("Asia/Kolkata")
+            cache_data = {
+                "timestamp": datetime.now(IST).strftime("%Y-%m-%d %I:%M %p IST"),
+                "date": today,
+                "sections": {s: results[s] for s in RSS_FEEDS},
+            }
+            redis_set(f"news:{today}", cache_data)
 
         for section in RSS_FEEDS:
             sections[section] = results[section]
-
-        today = get_today_str()
-        IST = ZoneInfo("Asia/Kolkata")
-        cache_data = {
-            "timestamp": datetime.now(IST).strftime("%Y-%m-%d %I:%M %p IST"),
-            "date": today,
-            "sections": sections,
-        }
-
-        redis_set(f"news:{today}", cache_data)
 
         dates = get_available_dates()
         if today not in dates:
@@ -297,9 +314,6 @@ def refresh():
     global is_refreshing
     if is_refreshing:
         return jsonify({"status": "already_running"})
-    force = request.args.get("force", "").lower() == "true"
-    if not force and is_today_cached():
-        return jsonify({"status": "already_cached"})
     thread = threading.Thread(target=fetch_and_summarize)
     thread.daemon = True
     thread.start()
